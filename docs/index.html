@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16355b">
+  <title>Ders Notları MCP · Kurulum</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./ikon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./ikon-192.png">
+  <link rel="stylesheet" href="./stil.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="cerceve">
+      <p class="marka"><img src="./ikon.svg" width="36" height="36" alt=""> Ders Notları MCP</p>
+      <h1>Kurulum yapılandırması oluşturucu</h1>
+      <p>Claude’dan bilgisayarınızdaki ders notlarını aramasını, teslimleri sıralamasını ve çalışma planı önermesini isteyin.</p>
+      <p>Python 3.10 veya üzeri gerekir. <a href="https://github.com/oguzhankaygin/ders-notlari-mcp">Depoyu GitHub’dan indirin.</a></p>
+    </div>
+  </header>
+  <main class="cerceve">
+    <section class="panel" aria-label="Kurulum yolları">
+      <form id="kurulum">
+        <div>
+          <label for="sistem">İşletim sistemi</label>
+          <select id="sistem" required>
+            <option value="macos">macOS</option>
+            <option value="windows">Windows</option>
+            <option value="linux">Linux</option>
+          </select>
+        </div>
+        <div>
+          <label for="ders">Ders klasörünün mutlak yolu</label>
+          <input id="ders" placeholder="/Users/ogrenci/Ders Notlarım" required spellcheck="false" autocomplete="off">
+        </div>
+        <div>
+          <label for="depo">İndirdiğiniz deponun mutlak yolu</label>
+          <input id="depo" placeholder="/Users/ogrenci/ders-notlari-mcp" required spellcheck="false" autocomplete="off">
+        </div>
+        <button type="submit">Yapılandırma oluştur</button>
+      </form>
+      <p>Girdiğiniz yollar tarayıcıda kalır. Sayfa bu yolları kaydetmez.</p>
+      <p id="durum" role="status"></p>
+    </section>
+    <div id="sonuclar" class="sonuclar" hidden>
+      <section class="panel">
+        <h2>Claude Desktop</h2>
+        <p>Ayarlar → Geliştirici → Yapılandırmayı Düzenle. Varsayılan dosya yolu <code id="config-yolu"></code>.</p>
+        <p>Mevcut sunucularınız varsa yalnızca <code>ders-notlari</code> girdisini <code>mcpServers</code> içine ekleyin. Kaydettikten sonra Claude Desktop’ı yeniden başlatın.</p>
+        <label for="desktop">JSON yapılandırması</label>
+        <textarea id="desktop" rows="12" readonly spellcheck="false"></textarea>
+        <button type="button" data-kopyala="desktop">JSON’u kopyala</button>
+      </section>
+      <section class="panel">
+        <h2>Claude Code</h2>
+        <p>Claude Code’u kullanacağınız proje klasöründe, komutu <strong id="kabuk"></strong> üzerinden çalıştırın.</p>
+        <label for="komut">Kurulum komutu</label>
+        <textarea id="komut" rows="5" readonly spellcheck="false"></textarea>
+        <button type="button" data-kopyala="komut">Komutu kopyala</button>
+      </section>
+      <p role="status" id="cikti-durum"></p>
+    </div>
+    <section class="panel">
+      <h2><label for="sorular">Claude’a sorabileceğiniz sorular</label></h2>
+      <textarea id="sorular" rows="5" readonly>Önümüzdeki iki haftanın teslimlerini tarihe göre sıralar mısın?
+Veri Yapıları notlarımda yığın konusunu bulup dosya ve satır numaralarıyla özetler misin?
+Bu haftaki teslimlerime göre 6 saatlik bir çalışma planı çıkarır mısın?</textarea>
+      <button type="button" data-kopyala="sorular">Soruları kopyala</button>
+      <p role="status" id="soru-durum"></p>
+    </section>
+    <section class="panel">
+      <h2>MCP nasıl çalışır?</h2>
+      <p>Claude, Python sürecini başlatır. İstemci ve sunucu her JSON-RPC mesajını ayrı bir satırda gönderir.</p>
+      <details open>
+        <summary>1. Bağlantıyı başlat · <code>initialize</code></summary>
+        <p>İstemci protokol sürümünü önerir. Sunucu sürümünü ve yeteneklerini bildirir.</p>
+        <pre><code>{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{},"resources":{},"prompts":{}},"serverInfo":{"name":"ders-notlari","version":"0.1.0"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}</code></pre>
+      </details>
+      <details>
+        <summary>2. Araçları keşfet · <code>tools/list</code></summary>
+        <p>İstemci araç listesini ister. Yanıttaki her aracın giriş şeması, gönderebileceği alanları belirtir.</p>
+        <pre><code>{"jsonrpc":"2.0","id":2,"method":"tools/list"}</code></pre>
+        <p>Yanıttan <code>not_oku</code> kaydının zorunlu alanları</p>
+        <pre><code>{"yol":{"type":"string","minLength":1,"maxLength":4096}}
+["yol"]</code></pre>
+      </details>
+      <details>
+        <summary>3. Aracı çağır · <code>tools/call</code></summary>
+        <p>Sunucu izinleri kontrol eder ve sonucu hem metin hem yapılandırılmış veri olarak döndürür.</p>
+        <pre><code>{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"not_oku","arguments":{"yol":"Ders/not.md","satir_sayisi":1}}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"Ders/not.md · 2 satır\n# Yığın\n"}],"structuredContent":{"yol":"Ders/not.md","baslangic_satiri":1,"bitis_satiri":1,"toplam_satir":2,"icerik":"# Yığın\n","utf8_hata_toleransi":false}}}</code></pre>
+      </details>
+    </section>
+  </main>
+  <footer class="cerceve">
+    <p>Sayfa bir kez açıldıktan sonra çevrimdışı da çalışır.</p>
+    <p><a href="https://oguzhankaygin.github.io/ogrenci-proje-baslangic/#araclar">Diğer ücretsiz öğrenci araçları</a></p>
+  </footer>
+</body>
+</html>
