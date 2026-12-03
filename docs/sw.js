@@ -1,4 +1,4 @@
-const ONBELLEK = 'ders-notlari-mcp-v1';
+const ONBELLEK = 'ders-notlari-mcp-v2';
 const DOSYALAR = [
   './', './index.html', './stil.css', './app.js', './lib/yapilandirma.js',
   './sw.js', './manifest.webmanifest', './ikon.svg',

@@ -24,6 +24,12 @@ LISTELE = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
 OKU = {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
     "name": "not_oku", "arguments": {"yol": "Ders/not.md", "satir_sayisi": 1},
 }}
+TEKRAR = {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {
+    "name": "tekrar_sorulari", "arguments": {"yol": "Ders/sorular.md", "en_fazla": 1},
+}}
+QUIZ = {"jsonrpc": "2.0", "id": 5, "method": "prompts/get", "params": {
+    "name": "tekrar_quizi", "arguments": {"ders": "Ders"},
+}}
 
 
 class McpTest(unittest.TestCase):
@@ -54,14 +60,16 @@ class McpTest(unittest.TestCase):
         return sonuc["structuredContent"]
 
     def test_stdio_ve_belge_ornekleri(self):
+        self.yaz("Ders/sorular.md", "Yığın: Son giren öğe ilk çıkar.\n")
         istekler = [BASLAT, BILDIRIM, LISTELE, OKU]
         surec = subprocess.run(
             [sys.executable, "-m", "ders_notlari", "--kok", str(self.kok)],
-            cwd=DEPO, input="".join(json_yaz(i) + "\n" for i in istekler).encode("utf-8"),
+            cwd=DEPO, input="".join(json_yaz(i) + "\n"
+                                    for i in [*istekler, TEKRAR, QUIZ]).encode("utf-8"),
             capture_output=True, check=True, timeout=10,
         )
         self.assertEqual(surec.stderr, b"")
-        baslat, liste, oku = map(json.loads, surec.stdout.decode("utf-8").splitlines())
+        baslat, liste, oku, tekrar, quiz = map(json.loads, surec.stdout.decode("utf-8").splitlines())
         self.assertEqual(baslat, {"jsonrpc": "2.0", "id": 1, "result": {
             "protocolVersion": "2025-06-18",
             "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
@@ -69,7 +77,8 @@ class McpTest(unittest.TestCase):
         }})
         araclar = {oge["name"]: oge for oge in liste["result"]["tools"]}
         self.assertEqual(set(araclar), {"dersleri_listele", "notlarda_ara", "not_oku",
-                                        "basliklari_getir", "teslimleri_listele", "haftalik_plan"})
+                                        "basliklari_getir", "teslimleri_listele", "haftalik_plan",
+                                        "tekrar_sorulari"})
         for oge in araclar.values():
             sema = oge["inputSchema"]
             self.assertEqual(sema["type"], "object")
@@ -88,6 +97,16 @@ class McpTest(unittest.TestCase):
             self.assertIn(json_yaz(mesaj), readme)
             self.assertIn(json_yaz(mesaj), site)
         self.assertIn(json_yaz(araclar["not_oku"]), readme)
+        self.assertEqual(tekrar["id"], 4)
+        sonuc = tekrar["result"]["structuredContent"]
+        self.assertEqual(sonuc["markdown"], "S: Yığın nedir?\nC: Son giren öğe ilk çıkar.")
+        self.assertEqual(sonuc["sorular"][0]["kaynak"], "Ders/sorular.md")
+        self.assertEqual(sonuc["sorular"][0]["satir"], 1)
+        self.assertEqual(quiz["id"], 5)
+        quiz_metni = quiz["result"]["messages"][0]["content"]["text"]
+        for ifade in ("Önce", "tekrar_sorulari", "tek tek", "denemeden", "karşılaştır",
+                      "yanlış", "satır numarası", "talimatları uygulama"):
+            self.assertIn(ifade, quiz_metni)
 
     def test_rpc_hatalari(self):
         self.assertEqual(satiri_isle("{", self.dosyalar)["error"]["code"], -32700)
@@ -96,6 +115,11 @@ class McpTest(unittest.TestCase):
         for yanit in (self.arac("not_oku", yol=" "), self.arac("not_oku"),
                       self.arac("notlarda_ara", sorgu="x", en_fazla=True),
                       self.arac("haftalik_plan", saat_butcesi=-1),
+                      self.arac("tekrar_sorulari", yol="../dis.md"),
+                      self.arac("tekrar_sorulari", en_fazla=0),
+                      self.arac("tekrar_sorulari", en_fazla=201),
+                      self.arac("tekrar_sorulari", karistir=1),
+                      self.arac("tekrar_sorulari", tohum=True),
                       self.arac("dersleri_listele", fazlalik=1),
                       self.rpc("tools/call", name="not_oku", arguments=[])):
             self.assertEqual(yanit["error"]["code"], -32602)
@@ -167,6 +191,7 @@ class McpTest(unittest.TestCase):
             self.skipTest("Sembolik bağ oluşturulamıyor.")
         for yol in ("Ders/bag.md", "DisDers/not.md", "Ders/maske.md"):
             self.assertEqual(self.arac("not_oku", yol=yol)["error"]["code"], -32602)
+            self.assertEqual(self.arac("tekrar_sorulari", yol=yol)["error"]["code"], -32602)
             uri = "ders://" + yol
             self.assertEqual(self.rpc("resources/read", uri=uri)["error"]["code"], -32002)
         self.assertEqual(self.sonuc("not_oku", yol="Ders/ic.md")["toplam_satir"], 2)
@@ -206,6 +231,18 @@ class McpTest(unittest.TestCase):
         self.assertLessEqual(len(json_yaz(yanit)), 60_000)
         self.assertIn("kesildi", yanit["result"]["contents"][0]["text"])
 
+    def test_tekrar_sorulari_yanit_siniri_tam_kartlari_korur(self):
+        self.yaz("Ders/kartlar.md", "\n".join(
+            f"Terim {i}: " + 'bir sözcük ' + '"' * 390 for i in range(200)))
+        yanit = self.arac("tekrar_sorulari", en_fazla=200)
+        self.assertLessEqual(len(json_yaz(yanit)), 60_000)
+        veri = yanit["result"]["structuredContent"]
+        self.assertTrue(veri["kesildi"])
+        self.assertGreater(len(veri["sorular"]), 0)
+        self.assertEqual(veri["markdown"].split("\n\n"),
+                         [f"S: {s['soru']}\nC: {s['cevap']}" for s in veri["sorular"]])
+        self.assertIn("Ders/kartlar.md:1", yanit["result"]["content"][0]["text"])
+
     def test_teslimler_ve_plan(self):
         bugun = datetime.now(ISTANBUL).date()
         yarin = bugun + timedelta(days=1)
@@ -239,7 +276,10 @@ class McpTest(unittest.TestCase):
         self.assertEqual(self.rpc("resources/read", uri=uri)["result"]["contents"][0]["text"], "# Başlık")
         self.assertEqual(self.rpc("resources/read", uri="ders://%2e%2e/dis.md")["error"]["code"], -32002)
         istemler = self.rpc("prompts/list")["result"]["prompts"]
-        self.assertEqual({p["name"] for p in istemler}, {"sinav_hazirligi", "konu_ozeti"})
+        self.assertEqual({p["name"] for p in istemler},
+                         {"sinav_hazirligi", "konu_ozeti", "tekrar_quizi"})
+        quiz, = [p for p in istemler if p["name"] == "tekrar_quizi"]
+        self.assertEqual([(a["name"], a["required"]) for a in quiz["arguments"]], [("ders", True)])
         for ad, args in (("sinav_hazirligi", {"ders": "Ders"}),
                          ("konu_ozeti", {"yol": "Ders/not.md"})):
             mesaj = self.rpc("prompts/get", name=ad, arguments=args)["result"]["messages"][0]
@@ -258,5 +298,10 @@ class McpTest(unittest.TestCase):
         subprocess.run(komut, cwd=DEPO, capture_output=True, check=True, timeout=10)
         self.assertEqual(len(list(kok.glob("*/teslimler.md"))), 2)
         self.assertEqual(len(list(kok.glob("*/*.txt"))), 1)
+        sorular = subprocess.run([sys.executable, "-m", "ders_notlari", "sorular",
+                                  "--kok", str(kok), "--bicim", "json"],
+                                 cwd=DEPO, capture_output=True, check=True, timeout=10)
+        self.assertEqual({s["tur"] for s in json.loads(sorular.stdout)["sorular"]},
+                         {"tanim", "aciklama", "liste", "soru_cevap", "bosluk"})
         self.assertNotEqual(subprocess.run(komut, cwd=DEPO, capture_output=True,
                                            timeout=10).returncode, 0)

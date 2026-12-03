@@ -40,7 +40,7 @@ form { display: grid; gap: 1rem; align-items: end; }
 form > div, .sonuclar > section { min-width: 0; }
 label { display: block; margin-bottom: .3rem; font-weight: 650; }
 input, select, textarea, button { font: inherit; color: inherit; }
-input, select, textarea { width: 100%; border: 1px solid var(--kenar); border-radius: .35rem; background: var(--zemin); padding: .55rem .65rem; }
+input, select, textarea { font-size: max(1rem, 16px); width: 100%; border: 1px solid var(--kenar); border-radius: .35rem; background: var(--zemin); padding: .55rem .65rem; }
 input::placeholder { color: var(--metin); opacity: .8; }
 textarea { display: block; resize: vertical; margin-bottom: .7rem; font-family: ui-monospace, monospace; }
 button { width: fit-content; border: 1px solid transparent; border-radius: .35rem; background: var(--dugme); color: var(--dugme-metin); min-height: 44px; padding: .5rem .85rem; font-weight: 650; cursor: pointer; }

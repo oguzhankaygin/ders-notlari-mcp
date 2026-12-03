@@ -6,6 +6,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import PurePosixPath
 
+from .sorular import kart_satiri, tekrar_sorulari
 from .teslimler import ISTANBUL, plan, teslimler, tr_kucuk
 
 YANIT_SINIRI = 60_000
@@ -48,6 +49,9 @@ ARACLAR = [
          {"gun": tam(3650, 14, minimum=0)}),
     arac("haftalik_plan", "Teslimlerden, saat bütçesine uyan günlük çalışma blokları önerir.",
          {"saat_butcesi": SAAT}),
+    arac("tekrar_sorulari", "Notlardan kaynaklı tekrar soruları ve aktarılabilir Markdown çıkarır.",
+         {"ders": METIN, "yol": METIN, "en_fazla": tam(200, 30),
+          "karistir": {"type": "boolean", "default": False}, "tohum": {"type": "integer"}}),
 ]
 SEMALAR = {oge["name"]: oge["inputSchema"] for oge in ARACLAR}
 
@@ -70,7 +74,9 @@ def dogrula(sema, argumanlar):
             gecerli = type(deger) is bool
         else:
             tipler = (int,) if tur == "integer" else (int, float)
-            gecerli = type(deger) in tipler and kural["minimum"] <= deger <= kural["maximum"]
+            gecerli = (type(deger) in tipler
+                       and ("minimum" not in kural or deger >= kural["minimum"])
+                       and ("maximum" not in kural or deger <= kural["maximum"]))
         if not gecerli:
             raise ValueError(f"Geçersiz parametre ({ad}).")
 
@@ -197,7 +203,7 @@ def plan_araci(dosyalar, saat_butcesi=10):
 
 
 ISLEMLER = {islem.__name__: islem for islem in (
-    dersleri_listele, notlarda_ara, not_oku, basliklari_getir)}
+    dersleri_listele, notlarda_ara, not_oku, basliklari_getir, tekrar_sorulari)}
 ISLEMLER.update(teslimleri_listele=teslimler, haftalik_plan=plan_araci)
 
 
@@ -213,6 +219,9 @@ def okunabilir(ad, veri):
         return satirlar
     if ad == "not_oku":
         return [f"{veri['yol']} · {veri['toplam_satir']} satır", veri["icerik"]]
+    if ad == "tekrar_sorulari":
+        return [f"{len(veri['sorular'])} tekrar sorusu",
+                *(f"{s['soru']} → {s['cevap']} ({s['kaynak']}:{s['satir']})" for s in veri["sorular"])]
     if ad == "basliklari_getir":
         def agaci_yaz(ogeler, girinti=0):
             for oge in ogeler:
@@ -277,6 +286,24 @@ def veri_kisalt(deger, butce):
     return deger
 
 
+def kartlari_kisalt(veri, butce):
+    # Sorular ve Markdown çıktısı aynı tam kartları içersin.
+    sonuc = {"sorular": [], "markdown": "", "kesildi": True, "uyarilar": []}
+    kalan = butce - len(json_yaz(sonuc))
+    satirlar = []
+    for oge in veri["sorular"]:
+        satir = kart_satiri(oge)
+        boyut = len(json_yaz(oge)) + len(json_yaz(satir)) - 2 + (4 if satirlar else 0)
+        if boyut > kalan:
+            break
+        kalan -= boyut
+        sonuc["sorular"].append(oge)
+        satirlar.append(satir)
+    sonuc["markdown"] = "\n\n".join(satirlar)
+    sonuc["uyarilar"] = veri_kisalt(veri["uyarilar"], kalan + 2)
+    return sonuc
+
+
 def calistir(ad, argumanlar, dosyalar):
     if ad not in SEMALAR:
         mesaj = "Bilinmeyen araç."
@@ -286,7 +313,8 @@ def calistir(ad, argumanlar, dosyalar):
     veri = ISLEMLER[ad](dosyalar, **argumanlar)
     butce = (YANIT_SINIRI - 2048) // 2
     if len(json_yaz(veri)) > butce:
-        veri = veri_kisalt(veri, butce)
+        veri = (kartlari_kisalt(veri, butce) if ad == "tekrar_sorulari"
+                else veri_kisalt(veri, butce))
         veri["kesildi"] = True
     satirlar = okunabilir(ad, veri)
     if veri.get("utf8_hata_toleransi"):

@@ -66,9 +66,21 @@
       <h2><label for="sorular">Claude’a sorabileceğiniz sorular</label></h2>
       <textarea id="sorular" rows="5" readonly>Önümüzdeki iki haftanın teslimlerini tarihe göre sıralar mısın?
 Veri Yapıları notlarımda yığın konusunu bulup dosya ve satır numaralarıyla özetler misin?
-Bu haftaki teslimlerime göre 6 saatlik bir çalışma planı çıkarır mısın?</textarea>
+Bu haftaki teslimlerime göre 6 saatlik bir çalışma planı çıkarır mısın?
+Veri Yapıları notlarımdan 10 tekrar sorusu çıkar ve bana tek tek sor.</textarea>
       <button type="button" data-kopyala="sorular">Soruları kopyala</button>
       <p role="status" id="soru-durum"></p>
+    </section>
+    <section class="panel">
+      <h2>Çevrimdışı tekrar soruları</h2>
+      <ul>
+        <li><code>tekrar_sorulari</code> aracı Markdown ve metin notlarından soru çıkarır, kaynak dosyayı ve satırı gösterir.</li>
+        <li><code>tekrar_quizi</code> istemi Claude’un seçilen dersten soruları tek tek sormasını ve kaynaklı geri bildirim vermesini sağlar.</li>
+      </ul>
+      <p>Claude kullanmadan soru oluşturmak için depo kökünde çalıştırın. Dosya ve satır numaraları için <code>--bicim json</code> ekleyin.</p>
+      <pre><code>python3 -m ders_notlari sorular --kok "/mutlak/yol/Ders Notlarım" --ders "Veri Yapıları" --en-fazla 10</code></pre>
+      <h3>Tekrar Kartları’na aktar</h3>
+      <p>Terminal çıktısını veya aracın <code>markdown</code> alanını <a href="https://oguzhankaygin.github.io/tekrar-kartlari/">Tekrar Kartları</a> not alanına yapıştırın. Her <code>S:</code> soru satırı ve altındaki <code>C:</code> cevap satırı bir kart oluşturur.</p>
     </section>
     <section class="panel">
       <h2>MCP nasıl çalışır?</h2>

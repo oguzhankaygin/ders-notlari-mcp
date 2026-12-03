@@ -66,7 +66,7 @@ function worker(ortam = {}) {
 test('service worker tüm statik dosyaları ve şefin ekleyeceği PNG yollarını içerir', async () => {
   const eklenen = [];
   const { dinleyiciler } = worker({ caches: { open: async (ad) => {
-    assert.equal(ad, 'ders-notlari-mcp-v1');
+    assert.equal(ad, 'ders-notlari-mcp-v2');
     return {
       addAll: async (dosyalar) => eklenen.push(...dosyalar),
       add: async (dosya) => {
@@ -131,13 +131,22 @@ test('service worker önce ağı dener, ağ hatasında sorguyu yok sayar ve diğ
 test('service worker sadece projenin eski önbelleklerini temizler', async () => {
   const silinen = [];
   const { dinleyiciler } = worker({ caches: {
-    keys: async () => ['ders-notlari-mcp-v0', 'ders-notlari-mcp-v1', 'baska-proje-v0'],
+    keys: async () => ['ders-notlari-mcp-v0', 'ders-notlari-mcp-v1', 'ders-notlari-mcp-v2', 'baska-proje-v0'],
     delete: async (ad) => silinen.push(ad),
   } });
   let islem;
   dinleyiciler.activate({ waitUntil: (soz) => { islem = soz; } });
   await islem;
-  assert.deepEqual(silinen, ['ders-notlari-mcp-v0']);
+  assert.deepEqual(silinen, ['ders-notlari-mcp-v0', 'ders-notlari-mcp-v1']);
+});
+
+test('kurulum sayfası tekrar soruları ve kart aktarımı için adımları gösterir', () => {
+  const html = oku('index.html');
+  for (const metin of ['tekrar_sorulari', 'tekrar_quizi', 'python3 -m ders_notlari sorular',
+    'Veri Yapıları notlarımdan 10 tekrar sorusu', 'https://oguzhankaygin.github.io/tekrar-kartlari/']) {
+    assert.ok(html.includes(metin), metin);
+  }
+  assert.match(oku('stil.css'), /input, select, textarea\s*\{[^}]*font-size:\s*max\(1rem, 16px\)/u);
 });
 
 test('manifest ana ekrana ekleme alanlarını ve ikonları tanımlar', () => {

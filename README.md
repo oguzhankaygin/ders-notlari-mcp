@@ -6,7 +6,7 @@ Ders notlarını, ödev dosyalarını ve teslim tarihlerini Claude’a tek tek y
 
 Üç kullanım yolu vardır.
 
-1. **Yerel kural modu.** Arama, başlık çıkarma, teslim ayrıştırma ve çalışma planı Python’da yürütülür. İnternet ve LLM gerekmeden terminalden JSON-RPC isteği gönderilebilir.
+1. **Yerel kural modu.** Arama, başlık çıkarma, teslim ayrıştırma, çalışma planı ve tekrar sorusu üretimi Python’da yürütülür. İnternet ve LLM gerekmeden terminalden JSON-RPC isteği gönderilebilir.
 2. **Claude Desktop.** Yerel sunucuyu masaüstü uygulamasına ekleyin ve sohbet içinde ders notlarınızı sorgulayın.
 3. **Claude Code.** Yerel sunucuyu CLI’a ekleyin ve aynı araçları proje oturumunda kullanın.
 
@@ -90,6 +90,23 @@ claude mcp add --env 'PYTHONPATH=/mutlak/yol/ders-notlari-mcp' --transport stdio
 - “Veri Yapıları notlarımda yığın konusunu bulup kaynak dosya ve satır numaralarıyla açıkla.”
 - “Bu haftaki teslimlerime göre 6 saatlik çalışma planı oluştur.”
 - “`Veri Yapıları/notlar.md` dosyasının başlık ağacını çıkar.”
+- “Veri Yapıları notlarımdan 10 tekrar sorusu çıkar ve bana tek tek sor.”
+
+## Çevrimdışı tekrar soruları
+
+Depo kökünde aşağıdaki komutu çalıştırın. `--ders` verilmezse kökteki erişilebilir Markdown ve metin notları taranır. Varsayılan 30 sorudur ve `--en-fazla` ile 1–200 arası bir sayı seçilebilir.
+
+```sh
+python3 -m ders_notlari sorular --kok "/mutlak/yol/Ders Notlarım" --ders "Veri Yapıları" --en-fazla 10
+```
+
+Dosya ve satır numaralarını görmek için `--bicim json` ekleyin. MCP’de `tekrar_sorulari` aracı aynı soruları ve aktarım için `markdown` alanını verir. `yol` ile köke göre bir not veya alt klasör seçebilirsiniz. `karistir: true` ile sıralama karıştırılır. Aynı notlar ve aynı `tohum` aynı sırayı üretir. Tohum verilmezse 0 kullanılır. Claude’da `tekrar_quizi` istemine ders adı vererek soruları tek tek yanıtlayabilir ve kaynaklı geri bildirim alabilirsiniz.
+
+### Tekrar Kartları’na aktar
+
+1. Terminaldeki varsayılan Markdown çıktısını veya MCP sonucundaki `markdown` alanını kopyalayın.
+2. Metni [Tekrar Kartları](https://oguzhankaygin.github.io/tekrar-kartlari/) sayfasındaki not alanına yapıştırın.
+3. Her `S:` soru satırı ve hemen altındaki `C:` cevap satırı bir kart olarak işlenir. Çok satırlı cevaplar noktalı virgülle birleştirilir.
 
 ## MCP nasıl çalışır?
 
@@ -122,7 +139,7 @@ Yanıtın `result.tools` dizisindeki `not_oku` kaydı, `yol` alanını zorunlu t
 {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"Ders/not.md · 2 satır\n# Yığın\n"}],"structuredContent":{"yol":"Ders/not.md","baslangic_satiri":1,"bitis_satiri":1,"toplam_satir":2,"icerik":"# Yığın\n","utf8_hata_toleransi":false}}}
 ```
 
-`resources/list` erişilebilir notları `ders://` URI’leriyle sunar. `resources/read` bu URI’lerden birini okur. `prompts/list` ve `prompts/get`, kaynak dosya ve satır numarası isteyen `sinav_hazirligi` ve `konu_ozeti` istemlerini açar.
+`resources/list` erişilebilir notları `ders://` URI’leriyle sunar. `resources/read` bu URI’lerden birini okur. `prompts/list` ve `prompts/get`, kaynak dosya ve satır numarası isteyen `sinav_hazirligi`, `konu_ozeti` ve `tekrar_quizi` istemlerini açar.
 
 ## Güvenlik ve gizlilik
 
@@ -137,6 +154,7 @@ Yanıtın `result.tools` dizisindeki `not_oku` kaydı, `yol` alanını zorunlu t
 - Arama, sorgudaki bütün terimlerin aynı satırda alt dize olarak bulunmasını ister. Markdown başlık eşleşmeleri önce gelir. `aksan_duyarsiz: true` ile ünlü ve ünsüzlerin birleşen aksan işaretleri kaldırılır. Türkçedeki `ı` ve `i` ayrı kalır. Tarama alt klasörlerdeki sembolik dizin bağlarına girmez.
 - İçindekiler çıkarma temel ATX (`#`) ve Setext başlıklarını destekler. Takvimde tarih aralığı ya da tekrar kuralları (`RRULE`) genişletilmez.
 - Plan bugünden sonraki yedi günlük pencereye göre yakın teslimlere öncelik verir, aynı gün için proje/final gibi ağır işleri önce alır. Mümkünse iş bloklarını teslimden önceki güne kadar yerleştirir. Bugün teslim edilecek işler için bugünü kullanır. Süreler tahminidir ve kalan bütçenin tamamı kullanılmayabilir.
+- Soru üreticisi dilin anlamını çözümlemez. Başlık ve ilk paragraf veya maddesi, 3–8 maddelik listeler, kısa terim–açıklama biçimleri, işaretli veya ardışık soru-cevap satırları ve `{{boşluk}}` kalıplarını arar. Virgülsüz tanım cümlelerinde terim ilk sözcüktür. Kod blokları ve dosya başındaki YAML ön bilgisi atlanır. Aynı sorunun ilk kaynağı tutulur. Cevaplar 400 karakterle sınırlıdır.
 - Sunucu MCP 2025-06-18 stdio akışını uygular. Kaynakların ve istemlerin sohbet arayüzündeki sunumu istemciye bağlıdır.
 
 ## Yerel geliştirme ve test

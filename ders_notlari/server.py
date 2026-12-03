@@ -11,6 +11,7 @@ PROTOKOL = "2025-06-18"
 ISTEMLER = {
     "sinav_hazirligi": ("ders", "Bir dersin notlarına dayanan sınav hazırlığı."),
     "konu_ozeti": ("yol", "Bir notun kaynaklı konu özeti."),
+    "tekrar_quizi": ("ders", "Notlardan alınan sorularla tek tek ilerleyen tekrar quizi."),
 }
 
 
@@ -73,8 +74,15 @@ def istem_getir(parametreler, dosyalar):
     if alan == "ders":
         if deger not in dosyalar.dersler():
             raise ValueError("Ders bulunamadı.")
-        gorev = (f"{json_yaz(deger)} dersinin notlarını araçlarla bul. "
-                 "Ana konuları, kısa tekrar sırasını ve örnek sınav sorularını hazırla.")
+        if ad == "tekrar_quizi":
+            gorev = (f"Önce {json_yaz(deger)} dersi için tekrar_sorulari aracını çağır. "
+                     "Soruları tek tek sor ve her seferinde öğrencinin yanıtını bekle. "
+                     "Öğrenci denemeden cevabı söyleme. Öğrencinin yanıtını notla karşılaştır, "
+                     "kaynak dosyayı ve satır numarasını göstererek geri bildirim ver. "
+                     "Sonunda yanlış yanıtlanan soruları kaynak dosyaları ve satır numaralarıyla listele.")
+        else:
+            gorev = (f"{json_yaz(deger)} dersinin notlarını araçlarla bul. "
+                     "Ana konuları, kısa tekrar sırasını ve örnek sınav sorularını hazırla.")
     else:
         dosyalar.yol(deger)
         gorev = f"{json_yaz(deger)} dosyasını not_oku ile oku. Ana kavramları ve örnekleri özetle."
